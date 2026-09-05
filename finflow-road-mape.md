@@ -369,3 +369,65 @@ Deploy:
 Frontend → Vercel/Netlify
 Backend → Render/Railway
 Database → PostgreSQL provider
+WEEK 12 — Production Polish & Job Hunting
+This week is not for adding 50 more features.
+It's for making everything look professional.
+Create:
+Architecture diagram
+Browser
+ ↓
+Next.js
+ ↓
+NestJS
+ ↓
+PostgreSQL
+ ↓
+Ledger
+API documentation
+Use OpenAPI/Swagger.
+Test report
+Show:
+Unit tests
+Integration tests
+E2E tests
+Performance tests
+Demo video
+Create a 3–5 minute demo.
+Show:
+Register
+ ↓
+KYC
+ ↓
+Create wallet
+ ↓
+Fund wallet
+ ↓
+Transfer
+ ↓
+Transaction
+ ↓
+Ledger
+ ↓
+Admin
+ ↓
+Fraud alert
+ ↓
+Reconciliation
+________________________________________
+🧪 Your QA Test Strategy
+Create a document:
+docs/TEST-STRATEGY.md
+Structure:
+1. Scope
+2. Test objectives
+3. Test environment
+4. Functional testing
+5. API testing
+6. Integration testing
+7. E2E testing
+8. Security testing
+9. Performance testing
+10. Regression testing
+11. Test data
+12. Defect management
+13. CI/CD testing
