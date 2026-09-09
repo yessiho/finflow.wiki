@@ -1,0 +1,241 @@
+FINFLOW PROJECT HANDOVER DOCUMENT
+Current Development Status, Architecture, Completed Work and Next Steps
+1. Project Overview
+FinFlow is a full-stack financial management application for managing users, multi-currency wallets, virtual/bank accounts, transactions, ledger records, audit logs, profiles, settings and authentication.
+2. Technology Stack
+•	Frontend: Next.js App Router, React, TypeScript, Lucide Icons
+•	Backend: NestJS and TypeScript
+•	Database: PostgreSQL running in Docker
+•	Database Runtime: Prisma contract-based runtime
+•	Authentication: JWT and bcrypt
+•	Environment: Windows, Docker and Node.js
+3. Repository Structure
+finflow/
+├── apps/
+│   ├── api/       # NestJS backend
+│   └── web/       # Next.js frontend
+├── docker/
+└── configuration files
+4. Completed Backend Work
+Authentication
+•	User registration implemented.
+•	User login implemented.
+•	Admin registration implemented.
+•	Admin login implemented.
+•	JWT access token generation implemented.
+•	Passwords hashed with bcrypt.
+•	Inactive users and admins are prevented from logging in.
+Password Reset Flow
+•	POST /auth/user/forgot-password implemented and tested.
+•	POST /auth/user/reset-password implemented and tested.
+•	Secure random token generation using crypto.randomBytes.
+•	SHA-256 hashing before storing reset tokens.
+•	15-minute reset token expiration.
+•	Reset token invalidation after successful password reset.
+•	Password confirmation and minimum length validation.
+•	Email enumeration protection.
+Database Changes
+The following columns were successfully added to the public.user table:
+•	passwordResetToken
+•	passwordResetExpires
+Prisma Contract Commands Successfully Run
+npm run contract:emit
+npx prisma db update
+npm run build
+Backend build passed successfully.
+5. Important Prisma Runtime Pattern
+This project uses a Prisma contract/runtime API. Conventional model.update({ where, data }) was not accepted for some generated contract operations. Working updates use chained query construction.
+await this.prisma.client.orm.public.User
+  .where({ id: user.id })
+  .update({
+    passwordResetToken: hashedResetToken,
+    passwordResetExpires,
+  });
+6. Completed Frontend Work
+Authentication Pages
+•	Login page implemented.
+•	Register page implemented.
+•	Forgot password page implemented.
+•	Reset password page implemented.
+•	Password visibility toggle implemented.
+•	Loading states and API error handling implemented.
+•	Forgot-password and reset-password UI integrated with backend endpoints.
+Financial Pages
+•	Dashboard page updated.
+•	Wallet list page updated.
+•	Wallet details page updated.
+•	Transactions list and details pages updated.
+•	Ledger page updated.
+•	Audit page included.
+•	Profile page included.
+•	Settings page included.
+Wallet Improvements
+•	Wallet creation flow fixed and working.
+•	Wallet account information and account number support added.
+•	WalletAccount type includes account number, account name, bank name, bank code, account type and status.
+•	Wallet cards and wallet detail pages received styling improvements.
+7. Shared Frontend Types
+apps/web/src/types/index.ts
+•	Currency, WalletStatus and WalletAccountStatus
+•	WalletAccount and Wallet
+•	TransactionType, TransactionStatus and Transaction
+•	User, LoginResponse and ApiErrorResponse
+8. API Client
+apps/web/src/lib/api.ts
+•	Uses NEXT_PUBLIC_API_URL or http://localhost:3001.
+•	Automatically attaches JWT Authorization headers.
+•	Supports JSON and FormData safely.
+•	Handles network errors and 204 responses.
+•	Parses NestJS API errors.
+•	Handles 401 by clearing authentication state and redirecting to login.
+9. Centralized Authentication Utilities
+apps/web/src/lib/auth.ts
+Current centralized storage keys:
+const ACCESS_TOKEN_KEY = 'finflow_access_token';
+const USER_KEY = 'finflow_user';
+•	getAccessToken() / setAccessToken() / removeAccessToken()
+•	getAuthUser() / setAuthUser() / removeAuthUser()
+•	isAuthenticated()
+•	saveAuthSession()
+•	clearAuthSession()
+10. Sidebar
+apps/web/src/components/layout/Sidebar.tsx
+•	Dashboard, Wallets, Transactions, Ledger and Audit navigation.
+•	Profile display and initials.
+•	Settings navigation.
+•	Logout flow.
+•	Nested route active-state detection.
+•	Profile update and cross-tab storage synchronization.
+11. Global CSS
+The global stylesheet has been extensively updated for:
+•	Login and Register
+•	Forgot and Reset Password
+•	Dashboard
+•	Wallets and Wallet Details
+•	Transactions and Transaction Details
+•	Ledger and Audit Logs
+•	Profile and Settings
+•	Sidebar and responsive layouts
+•	Authentication loading spinner
+12. CURRENT CRITICAL ISSUE - LOGIN REDIRECT / UNAUTHORIZED
+This is the current highest-priority issue. After clicking Sign In, the application navigates toward /dashboard, but dashboard API requests return Unauthorized and the user is redirected back to /login?redirect=%2Fdashboard.
+Dashboard loading error: Error: Unauthorized
+GET /login?redirect=%2Fdashboard
+GET /dashboard
+Dashboard loading error: Error: Unauthorized
+13. Likely Root Cause
+The project previously used legacy localStorage keys:
+access_token
+user
+The new centralized auth.ts utility uses:
+finflow_access_token
+finflow_user
+If login/page.tsx still saves the old keys while api.ts reads getAccessToken() from the new keys, dashboard requests will be sent without the JWT Authorization header.
+14. Required Login Fix
+Update apps/web/src/app/login/page.tsx to use saveAuthSession() instead of manually writing localStorage.
+import { saveAuthSession } from '@/lib/auth';
+
+saveAuthSession(
+  response.accessToken,
+  response.user,
+);
+
+router.replace('/dashboard');
+15. Required Sidebar Fix
+Sidebar should use centralized authentication helpers instead of direct legacy localStorage access.
+import {
+  clearAuthSession,
+  getAuthUser,
+} from '@/lib/auth';
+Load the user with getAuthUser() and logout with clearAuthSession().
+16. Dashboard Layout Status
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="app-shell">
+      <Sidebar />
+      <main className="app-main">
+        <div className="app-content">{children}</div>
+      </main>
+    </div>
+  );
+}
+The layout structure is valid. Recommended next improvement: add a client-side AuthGuard around dashboard content to verify authentication before protected pages load.
+17. Recommended Authentication Flow
+•	Login -> POST /auth/user/login.
+•	Receive accessToken and user.
+•	Call saveAuthSession(accessToken, user).
+•	Redirect with router.replace('/dashboard').
+•	Protected pages check isAuthenticated().
+•	apiFetch() automatically reads getAccessToken().
+•	401 clears centralized session and redirects to login.
+•	Logout calls clearAuthSession().
+18. Immediate Next Tasks
+•	1. Fix login/page.tsx to use saveAuthSession().
+•	2. Fix Sidebar.tsx to use getAuthUser() and clearAuthSession().
+•	3. Remove or migrate old browser localStorage keys.
+•	4. Test login again.
+•	5. Verify Authorization header in browser DevTools Network tab.
+•	6. Confirm protected dashboard API calls return 200.
+•	7. Add AuthGuard to dashboard layout.
+•	8. Test logout and expired JWT behavior.
+19. Testing Checklist
+•	User registration and login
+•	Admin registration and login
+•	Forgot password
+•	Reset password
+•	Expired and invalid reset tokens
+•	Login with new password
+•	Protected endpoint with and without JWT
+•	JWT storage after login
+•	Dashboard refresh persistence
+•	Logout clearing auth state
+•	Dashboard Authorization header verification
+20. Current Project Status Summary
+Module	Status	Notes
+Backend Authentication	Completed	User/Admin login and registration working
+JWT Authentication	Completed	JWT generation implemented
+Password Reset Backend	Completed	Endpoints tested successfully
+Password Reset Frontend	Completed	UI integrated
+Database Reset Fields	Completed	Columns successfully added
+Wallet Management	Working	Creation and account information implemented
+Dashboard UI	Completed	Needs final auth verification
+Transactions UI	Completed	Needs continued integration testing
+Ledger UI	Completed	Structure and styling implemented
+Audit UI	Completed	Available
+Profile/Settings	Completed	Implemented
+Global CSS	Major Update Completed	Full application coverage
+Centralized Auth Storage	Implemented	Consistency migration issue remains
+Login Redirect/Auth Session	IN PROGRESS	Current highest priority
+Dashboard AuthGuard	Not Yet Implemented	Recommended next
+Production Email Delivery	Not Yet Implemented	Reset token still development flow
+Refresh Tokens	Not Yet Implemented	Access token only
+21. Production Improvements Still Required
+•	Send password reset links through a real email provider.
+•	Use environment variables for secrets and email configuration.
+•	Add refresh token strategy if required.
+•	Add stronger password complexity policy.
+•	Add rate limiting and brute-force protection.
+•	Add role-based authorization.
+•	Add automated unit and integration tests.
+•	Perform a security review before production deployment.
+22. Commands
+# Backend
+cd apps/api
+npm run build
+npm run start:dev
+
+# Prisma contract
+npm run contract:emit
+npx prisma db update
+
+# Frontend
+cd apps/web
+npm run dev
+23. Handover Instructions for the Next Development Session
+Start with the authentication issue before adding new major features. The primary objective is to make login, token storage, dashboard authorization, logout and protected routes use one consistent system.
+Inspect these files first:
+apps/web/src/app/login/page.tsx
+apps/web/src/lib/auth.ts
+apps/web/src/lib/api.ts
+apps/web/src/components/layout/Sidebar.tsx
+apps/web/src/app/(dashboard)/layout.tsx
